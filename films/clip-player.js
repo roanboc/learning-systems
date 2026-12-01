@@ -27,7 +27,10 @@
 .cp-big span { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: rgba(44,39,35,.82); color: #f5eedc; font-size: 30px; padding-left: 5px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 .cp-big:hover span { transform: scale(1.06); }
 .cp-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 8px; display: grid; gap: 4px;
-  background: linear-gradient(to top, rgba(29,26,23,.78), rgba(29,26,23,0)); color: #f5eedc; font: 500 14px var(--display, system-ui); transition: opacity .25s; }
+  background: linear-gradient(to top, rgba(29,26,23,.78), rgba(29,26,23,0)); color: #f5eedc; font: 500 14px var(--display, system-ui); transition: opacity .25s;
+  pointer-events: none; }
+/* Only the controls take a tap: elsewhere it reaches the big play button or the picture, which on a phone the bar half covers. */
+.cp-track, .cp-row button, .cp-row select, .cp-vol { pointer-events: auto; }
 .cp.idle.playing .cp-bar { opacity: 0; }
 .cp.idle.playing { cursor: none; }
 .cp-track { position: relative; height: 18px; cursor: pointer; touch-action: none; }

@@ -89,6 +89,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   'use strict';
   const S = window.Story, ROOT = '../';
   const lang = window.I18N && I18N.lang === 'es' ? 'es' : 'en';
+  // Each language has its own clip, paced by its narrator: lengths and shot starts are [English, Spanish].
+  const L = lang === 'es' ? 1 : 0;
+  const dur = (a) => a.dur[L];
   const img = (k) => ROOT + S.IMG + (lang === 'es' ? 'es/' : '') + k + '.jpg';
   const clip = (n) => ROOT + S.CLIPS + `act-${n}-${lang}.mp4`;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -104,7 +107,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   function show(n, play) {
     act = n;
     const a = S.ACTS[n], N = window.SiteNav;
-    const cfg = { poster: img(`act-${n}-0-title`), src: clip(n), duration: a.dur, shots: a.shots.map(([, s, label]) => [s, label]) };
+    const cfg = { poster: img(`act-${n}-0-title`), src: clip(n), duration: dur(a), shots: a.shots.map(([, s, label]) => [s[L], label]) };
     if (!player) player = ClipPlayer.mount($('player'), Object.assign(cfg, {
       onPrev: () => { if (act > 0) show(act - 1, true); },
       onNext: () => { if (act < 8) show(act + 1, true); },
@@ -117,8 +120,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
     const t = target(a);
     $('side').innerHTML =
       `<div class="row">${N.dots(a.level)}${N.clock(a.clock)}</div>` +
-      `<p class="kicker">Act ${a.n} · ${Math.round(a.dur)} s</p><h2>${esc(a.title)}</h2><p class="line">${esc(a.line)}</p>` +
-      '<div class="shots">' + a.shots.map(([k, s, label]) => `<button type="button" data-seek="${s}"><img src="${img(k)}" alt=""><span><b>${esc(label)}</b><small>from ${s} s</small></span></button>`).join('') + '</div>' +
+      `<p class="kicker">Act ${a.n} · ${Math.round(dur(a))} s</p><h2>${esc(a.title)}</h2><p class="line">${esc(a.line)}</p>` +
+      '<div class="shots">' + a.shots.map(([k, s, label]) => `<button type="button" data-seek="${s[L]}"><img src="${img(k)}" alt=""><span><b>${esc(label)}</b><small>from ${Math.round(s[L])} s</small></span></button>`).join('') + '</div>' +
       (t ? `<a class="btn" href="${esc(ROOT + t)}">${a.n === 8 ? 'Open the World Viewer' : 'Play ' + esc(a.sims[0].name)} →</a>` : '') +
       `<label class="auto"><input type="checkbox" id="all"${playAll ? ' checked' : ''}> Play the next act when this one ends</label>`;
     for (const r of $('reel').querySelectorAll('a')) r.toggleAttribute('aria-current', +r.dataset.act === n);
@@ -128,7 +131,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 
   function draw() {
     $('reel').innerHTML = S.ACTS.map((a) => `<a href="#act-${a.n}" data-act="${a.n}"><img src="${img(a.key)}" alt="" loading="lazy" width="960" height="540">` +
-      `<span><span class="ls-num" style="display:inline-grid;width:24px;height:24px;font-size:12.5px;margin-right:6px;vertical-align:middle">${a.n}</span><b>${esc(a.title)}</b><br><small>${a.clock} on the clock · ${Math.round(a.dur)} s</small></span></a>`).join('');
+      `<span><span class="ls-num" style="display:inline-grid;width:24px;height:24px;font-size:12.5px;margin-right:6px;vertical-align:middle">${a.n}</span><b>${esc(a.title)}</b><br><small>${a.clock} on the clock · ${Math.round(dur(a))} s</small></span></a>`).join('');
     const h = fromHash();
     show(h == null ? 1 : h, false);
   }
