@@ -46,6 +46,21 @@ header h1 { font-size: clamp(34px, 5vw, 56px); margin: 6px 0 10px; }
 .films h3 { font-size: 21px; }
 .films .soon { border-style: dashed; }
 .missing { padding: 14px 16px; border-radius: 12px; border: 1.5px dashed var(--line); color: var(--soft); font-size: 15px; }
+/* The path (?step=N): the act, then what comes next, as one flow. */
+.pwrap { position: relative; }
+.endcard { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 14px; border-radius: 16px; background: rgba(245, 238, 220, .96); overflow-y: auto; }
+.endcard > div { max-width: 640px; display: grid; gap: 10px; }
+.endcard .k { font: 600 13px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.endcard h3 { font-size: clamp(22px, 3vw, 30px); }
+.endcard .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.endcard .btn { justify-self: auto; }
+.endcard img { width: 100%; max-height: 150px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.btn.solid { background: var(--ink); color: var(--paper); }
+.nextbox { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--ink); background: var(--sheet); margin-top: 4px; }
+.nextbox .k { font: 600 13px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+.nextbox img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+/* On a phone the card goes under the picture, where it has room. */
+@media (max-width: 640px) { .endcard { position: static; margin-top: 10px; border: 1.5px solid var(--ink); background: var(--sheet); } }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 820px) { .player { grid-template-columns: minmax(0, 1fr); } }
 </style>
@@ -53,25 +68,25 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 <body>
 <div class="wrap">
   <header>
-    <p class="kicker">Films</p>
-    <h1>The story of systems and life</h1>
+    <p class="kicker" id="kicker">Films</p>
+    <h1 id="h1">The story of systems and life</h1>
     <p class="lead">Film 1 shows the ideas and the real evidence, in nine short acts. Each act also plays on its chapter page, beside the simulation.</p>
   </header>
 
   <section class="player" aria-label="Film 1">
     <div>
-      <div id="player"></div>
+      <div class="pwrap"><div id="player"></div><div class="endcard" id="endcard" hidden></div></div>
       <p class="missing" id="missing" hidden>This act’s clip is not on the site yet.</p>
     </div>
     <div class="side" id="side"></div>
   </section>
 
-  <section aria-labelledby="acts-h">
+  <section aria-labelledby="acts-h" id="reel-sec">
     <h2 id="acts-h" class="kicker" style="margin-bottom:12px">The nine acts</h2>
     <div class="reel" id="reel"></div>
   </section>
 
-  <section aria-labelledby="all-h">
+  <section aria-labelledby="all-h" id="all-sec">
     <h2 id="all-h" style="font-size:26px;margin-bottom:14px">All films</h2>
     <div class="films">
       <div><span class="kicker">Film 1</span><h3>The story of systems and life</h3><p>Nine acts, drawn: what we think happened and how we know. No simulation results here: those are for film 2.</p></div>
@@ -83,6 +98,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 
 <script src="../lib/story.js"></script>
 <script src="../lib/lab-catalogue.js"></script>
+<script src="../lib/path.js"></script>
 <script src="clip-player.js"></script>
 <script>
 (function () {
@@ -97,7 +113,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const target = (a) => (a.n === 0 ? null : a.sims[0].path);
   const $ = (id) => document.getElementById(id);
-  let act = 1, playAll = true, player = null;
+  let act = 0, playAll = true, player = null;
+  // The path: ?step=N plays that step's act, then leads to the next step (a simulation or the next act).
+  const Pa = window.Path;
+  const qs = new URLSearchParams(location.search).get('step');
+  const step = Pa && qs != null && Pa.STEPS[+qs] && Pa.STEPS[+qs].kind === 'watch' ? +qs : -1;
+  const onPath = step >= 0;
+  const purl = (p) => ROOT + p;
 
   function fromHash() {
     const m = /^#act-(\d)$/.exec(location.hash);
@@ -109,9 +131,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
     const a = S.ACTS[n], N = window.SiteNav;
     const cfg = { poster: img(`act-${n}-0-title`), src: clip(n), duration: dur(a), shots: a.shots.map(([, s, label]) => [s[L], label]) };
     if (!player) player = ClipPlayer.mount($('player'), Object.assign(cfg, {
-      onPrev: () => { if (act > 0) show(act - 1, true); },
-      onNext: () => { if (act < 8) show(act + 1, true); },
-      onEnded: () => { if (playAll && act < 8) show(act + 1, true); },
+      onPrev: () => { if (onPath) { if (step > 0) location.href = purl(Pa.href(step - 1)); } else if (act > 0) show(act - 1, true); },
+      onNext: () => { if (onPath) location.href = Pa.nextLink(step, purl).href; else if (act < 8) show(act + 1, true); },
+      onEnded: () => { if (onPath) { Pa.markDone(step); endCard(true); } else if (playAll && act < 8) show(act + 1, true); },
       onError: () => { $('missing').hidden = false; },
       onShot: (k) => document.querySelectorAll('.shots button').forEach((b, i) => b.toggleAttribute('aria-current', i === k)),
     }));
@@ -122,18 +144,61 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
       `<div class="row">${N.dots(a.level)}${N.clock(a.clock)}</div>` +
       `<p class="kicker">Act ${a.n} · ${Math.round(dur(a))} s</p><h2>${esc(a.title)}</h2><p class="line">${esc(a.line)}</p>` +
       '<div class="shots">' + a.shots.map(([k, s, label]) => `<button type="button" data-seek="${s[L]}"><img src="${img(k)}" alt=""><span><b>${esc(label)}</b><small>from ${Math.round(s[L])} s</small></span></button>`).join('') + '</div>' +
-      (t ? `<a class="btn" href="${esc(ROOT + t)}">${a.n === 8 ? 'Open the World Viewer' : 'Play ' + esc(a.sims[0].name)} →</a>` : '') +
-      `<label class="auto"><input type="checkbox" id="all"${playAll ? ' checked' : ''}> Play the next act when this one ends</label>`;
+      (onPath ? nextBox() : (t ? `<a class="btn" href="${esc(ROOT + t)}">${a.n === 8 ? 'Open the World Viewer' : 'Play ' + esc(a.sims[0].name)} →</a>` : '') +
+      `<label class="auto"><input type="checkbox" id="all"${playAll ? ' checked' : ''}> Play the next act when this one ends</label>`);
+    if (onPath) endCard(false);
     for (const r of $('reel').querySelectorAll('a')) r.toggleAttribute('aria-current', +r.dataset.act === n);
     if (location.hash !== '#act-' + n) history.replaceState(null, '', '#act-' + n);
     if (play) player.play();
   }
 
+  // What comes after this act on the path: the simulation it leads to (what it shows, what to look for), or the next act.
+  function nextBox() {
+    const n = Pa.after(step), nx = Pa.nextLink(step, purl);
+    if (n < 0) return `<div class="nextbox"><a class="btn solid" href="${esc(nx.href)}">${esc(nx.text)}</a></div>`;
+    const s = Pa.STEPS[n];
+    if (s.kind === 'watch') return `<div class="nextbox"><p class="k">Next on the path</p><a class="btn solid" href="${esc(nx.href)}">${esc(nx.text)}</a></div>`;
+    return `<div class="nextbox"><p class="k">Next, try it yourself: ${esc(s.name)}</p><img src="${esc(purl(s.img))}" alt="">${Pa.lead(n)}` +
+      `<a class="btn solid" href="${esc(nx.href)}">${esc(nx.text)}</a></div>`;
+  }
+  // The card over the picture when the act ends: the same next step, big.
+  function endCard(open) {
+    const el = $('endcard');
+    if (!open) { el.hidden = true; return; }
+    const n = Pa.after(step), nx = Pa.nextLink(step, purl), s = n >= 0 ? Pa.STEPS[n] : null;
+    const again = '<button type="button" class="btn" id="again">↺ Watch again</button>';
+    if (s && s.kind === 'try') {
+      el.innerHTML = `<div><p class="k">Next · step ${n + 1} of ${Pa.STEPS.length}</p><h3>Now try it yourself: ${esc(s.name)}</h3>${Pa.lead(n)}` +
+        `<div class="row"><a class="btn solid" href="${esc(nx.href)}">${esc(nx.text)}</a>${again}</div></div>`;
+    } else {
+      const nt = s ? `Next: act ${S.ACTS[s.act].n}, ${S.ACTS[s.act].title}` : 'End of the test path';
+      el.innerHTML = `<div><p class="k">${s ? `Next · step ${n + 1} of ${Pa.STEPS.length}` : 'The path'}</p><h3>${esc(nt)}</h3>` +
+        `<div class="row"><a class="btn solid" href="${esc(nx.href)}">${esc(nx.text)}</a>${again}</div></div>`;
+    }
+    el.hidden = false;
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('again').addEventListener('click', () => { el.hidden = true; player.seek(0); player.play(); });
+  }
+
+  function pathMode() {
+    const a = S.ACTS[Pa.STEPS[step].act];
+    $('kicker').textContent = `The path · step ${step + 1} of ${Pa.STEPS.length}`;
+    $('h1').textContent = `Act ${a.n}: ${a.title}`;
+    document.querySelector('header .lead').remove();
+    const st = document.createElement('div');
+    st.innerHTML = Pa.strip(step, purl);
+    document.querySelector('header').after(st.firstChild);
+    $('reel-sec').hidden = true;
+    $('all-sec').hidden = true;
+    document.title = `Act ${a.n}: ${a.title} · Learning Systems`;
+  }
+
   function draw() {
+    if (onPath) { pathMode(); show(Pa.STEPS[step].act, false); return; }
     $('reel').innerHTML = S.ACTS.map((a) => `<a href="#act-${a.n}" data-act="${a.n}"><img src="${img(a.key)}" alt="" loading="lazy" width="960" height="540">` +
       `<span><span class="ls-num" style="display:inline-grid;width:24px;height:24px;font-size:12.5px;margin-right:6px;vertical-align:middle">${a.n}</span><b>${esc(a.title)}</b><br><small>${a.clock} on the clock · ${Math.round(dur(a))} s</small></span></a>`).join('');
     const h = fromHash();
-    show(h == null ? 1 : h, false);
+    show(h == null ? 0 : h, false);
   }
 
   document.addEventListener('click', (e) => {
@@ -143,7 +208,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
     if (r) { e.preventDefault(); show(+r.dataset.act, true); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   });
   document.addEventListener('change', (e) => { if (e.target.id === 'all') playAll = e.target.checked; });
-  window.addEventListener('hashchange', () => { const h = fromHash(); if (h != null && h !== act) show(h, false); });
+  window.addEventListener('hashchange', () => { if (onPath) return; const h = fromHash(); if (h != null && h !== act) show(h, false); });
   if (window.SiteNav) draw(); else window.SiteNavReady = draw;
 })();
 </script>
